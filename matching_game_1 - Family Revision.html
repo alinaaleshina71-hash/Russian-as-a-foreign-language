@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Найди пару</title>
+<style>
+  :root{
+    --bg: #14142b;
+    --card: #3a4066;
+    --card-hover: #454c78;
+    --card-selected: #5b6bb8;
+    --card-correct: #2e7d4f;
+    --card-wrong: #b3413a;
+    --text: #f2f3f8;
+    --muted: #b8bcd6;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    min-height:100vh;
+    background: radial-gradient(circle at 20% 10%, #1c1c3d, var(--bg) 60%);
+    font-family: 'Segoe UI', Tahoma, Verdana, sans-serif;
+    color: var(--text);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding: 30px 16px 60px;
+  }
+  h1{
+    font-size: 26px;
+    font-weight: 600;
+    margin: 4px 0 6px;
+    text-align:center;
+  }
+  .subtitle{
+    color: var(--muted);
+    margin-bottom: 26px;
+    font-size: 15px;
+    text-align:center;
+  }
+  .progress{
+    display:flex;
+    gap:8px;
+    margin-bottom: 24px;
+  }
+  .dot{
+    width:10px;height:10px;border-radius:50%;
+    background: rgba(255,255,255,0.15);
+    transition: background .3s;
+  }
+  .dot.done{ background: #4caf7d; }
+  .dot.active{ background: #7b8ae8; }
+
+  .grid{
+    display:grid;
+    grid-template-columns: repeat(4, minmax(140px, 220px));
+    gap: 18px;
+    width: 100%;
+    max-width: 980px;
+    justify-content:center;
+  }
+  .grid.small{
+    grid-template-columns: repeat(4, minmax(140px, 220px));
+  }
+  .card{
+    background: var(--card);
+    border: 2px solid rgba(255,255,255,0.08);
+    border-radius: 18px;
+    min-height: 150px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    padding: 14px 10px;
+    cursor:pointer;
+    text-align:center;
+    user-select:none;
+    transition: transform .15s ease, background .25s ease, border-color .25s ease, opacity .4s ease, box-shadow .2s ease;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+  }
+  .card:hover:not(.matched):not(.selected){
+    background: var(--card-hover);
+    transform: translateY(-2px);
+  }
+  .card .emoji{
+    font-size: 34px;
+    line-height:1;
+  }
+  .card .word{
+    font-size: 18px;
+    font-weight: 500;
+  }
+  .card.selected{
+    background: var(--card-selected);
+    border-color: #8fa0ff;
+    transform: scale(1.03);
+  }
+  .card.correct{
+    background: var(--card-correct);
+    border-color: #4caf7d;
+  }
+  .card.wrong{
+    border-color: var(--card-wrong);
+    animation: shake .4s;
+  }
+  .card.matched{
+    opacity: 0;
+    pointer-events:none;
+    transform: scale(0.7);
+  }
+  @keyframes shake{
+    0%,100%{ transform: translateX(0); }
+    20%{ transform: translateX(-6px); }
+    40%{ transform: translateX(6px); }
+    60%{ transform: translateX(-4px); }
+    80%{ transform: translateX(4px); }
+  }
+
+  .next-btn{
+    margin-top: 32px;
+    padding: 14px 40px;
+    font-size: 17px;
+    font-weight: 600;
+    color: white;
+    background: linear-gradient(135deg, #5b6bb8, #7b8ae8);
+    border:none;
+    border-radius: 30px;
+    cursor:pointer;
+    box-shadow: 0 6px 16px rgba(91,107,184,0.4);
+    display:none;
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .next-btn:hover{
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(91,107,184,0.55);
+  }
+  .next-btn.show{ display:inline-block; }
+
+  .skip-btn{
+    margin-top: 22px;
+    padding: 9px 22px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 22px;
+    cursor:pointer;
+    transition: color .15s ease, border-color .15s ease, background .15s ease;
+  }
+  .skip-btn:hover{
+    color: var(--text);
+    border-color: rgba(255,255,255,0.4);
+    background: rgba(255,255,255,0.05);
+  }
+
+  .final-screen{
+    display:none;
+    flex-direction:column;
+    align-items:center;
+    text-align:center;
+    margin-top: 80px;
+    animation: fadeIn .6s ease;
+  }
+  .final-screen.show{ display:flex; }
+  .final-screen .big-emoji{
+    font-size: 70px;
+    margin-bottom: 10px;
+  }
+  .final-screen h2{
+    font-size: 34px;
+    margin: 6px 0;
+    background: linear-gradient(135deg, #7b8ae8, #4caf7d);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .final-screen p{
+    font-size: 20px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  @keyframes fadeIn{
+    from{ opacity:0; transform: translateY(10px); }
+    to{ opacity:1; transform: translateY(0); }
+  }
+
+  @media (max-width: 620px){
+    .grid{ grid-template-columns: repeat(2, minmax(130px, 1fr)); }
+  }
+</style>
+</head>
+<body>
+
+  <h1>Найди пару 🧩</h1>
+  <div class="subtitle">Нажми на русское слово, затем на его перевод</div>
+  <div class="progress" id="progress"></div>
+
+  <div class="grid" id="grid"></div>
+  <button class="next-btn" id="nextBtn">Далее →</button>
+  <button class="skip-btn" id="skipBtn">Пропустить</button>
+
+  <div class="final-screen" id="finalScreen">
+    <div class="big-emoji">🎉</div>
+    <h2>Поздравляю! Всё правильно!</h2>
+    <p>Ты молодец!</p>
+  </div>
+
+<script>
+  // Full list of vocabulary pairs
+  const allPairs = [
+    { ru: "сын", en: "son", emoji: "👦" },
+    { ru: "дочь", en: "daughter", emoji: "👧" },
+    { ru: "бабушка", en: "grandma", emoji: "👵" },
+    { ru: "дедушка", en: "grandpa", emoji: "👴" },
+    { ru: "брат", en: "brother", emoji: "👦" },
+    { ru: "сестра", en: "sister", emoji: "👧" },
+    { ru: "мама", en: "mom", emoji: "👩" },
+    { ru: "папа", en: "dad", emoji: "👨" },
+    { ru: "потому что", en: "because", emoji: "💬" },
+    { ru: "муж", en: "husband", emoji: "💍" },
+    { ru: "жена", en: "wife", emoji: "💍" },
+    { ru: "сегодня", en: "today", emoji: "📅" },
+    { ru: "у меня нет денег", en: "I have no money", emoji: "💸" },
+    { ru: "ребёнок", en: "child", emoji: "🧒" },
+    { ru: "дети", en: "children", emoji: "👧👦" },
+    { ru: "мальчик", en: "boy", emoji: "👦" },
+    { ru: "девочка", en: "girl", emoji: "👧" },
+    { ru: "школьники", en: "schoolchildren", emoji: "🏫" },
+    { ru: "дядя", en: "uncle", emoji: "👨" },
+    { ru: "тётя", en: "aunt", emoji: "👩" },
+    { ru: "мужчина", en: "man", emoji: "👨" },
+    { ru: "женщина", en: "woman", emoji: "👩" },
+    { ru: "поздравляю", en: "congratulations", emoji: "🎉" },
+    { ru: "семья", en: "family", emoji: "👨‍👩‍👧‍👦" },
+    { ru: "мне 34 (тридцать четыре)", en: "I am 34", emoji: "🎂" },
+    { ru: "на картинке", en: "in the picture", emoji: "🖼️" },
+  ];
+
+  const ROUND_SIZE = 6;
+
+  function shuffle(arr){
+    const a = arr.slice();
+    for(let i = a.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i+1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // Build rounds of up to 6 pairs each
+  const shuffledPairs = shuffle(allPairs);
+  const rounds = [];
+  for(let i = 0; i < shuffledPairs.length; i += ROUND_SIZE){
+    rounds.push(shuffledPairs.slice(i, i + ROUND_SIZE));
+  }
+
+  let currentRound = 0;
+  let selectedCard = null;
+  let matchedCount = 0;
+  let locked = false;
+
+  const gridEl = document.getElementById('grid');
+  const nextBtn = document.getElementById('nextBtn');
+  const skipBtn = document.getElementById('skipBtn');
+  const finalScreen = document.getElementById('finalScreen');
+  const progressEl = document.getElementById('progress');
+
+  function renderProgress(){
+    progressEl.innerHTML = '';
+    rounds.forEach((_, idx) => {
+      const dot = document.createElement('div');
+      dot.className = 'dot' + (idx < currentRound ? ' done' : idx === currentRound ? ' active' : '');
+      progressEl.appendChild(dot);
+    });
+  }
+
+  function buildRound(){
+    if(currentRound >= rounds.length){
+      gridEl.style.display = 'none';
+      nextBtn.classList.remove('show');
+      skipBtn.style.display = 'none';
+      progressEl.style.display = 'none';
+      document.querySelector('h1').style.display = 'none';
+      document.querySelector('.subtitle').style.display = 'none';
+      finalScreen.classList.add('show');
+      return;
+    }
+
+    selectedCard = null;
+    matchedCount = 0;
+    locked = false;
+    nextBtn.classList.remove('show');
+    skipBtn.style.display = 'inline-block';
+    gridEl.style.display = 'grid';
+    gridEl.innerHTML = '';
+    renderProgress();
+
+    const pairs = rounds[currentRound];
+
+    // Build card objects: one RU card + one EN card per pair
+    let cards = [];
+    pairs.forEach((pair, idx) => {
+      cards.push({ id: idx, side: 'ru', text: pair.ru });
+      cards.push({ id: idx, side: 'en', text: pair.en, emoji: pair.emoji });
+    });
+    cards = shuffle(cards);
+
+    cards.forEach(cardData => {
+      const cardEl = document.createElement('div');
+      cardEl.className = 'card';
+      cardEl.dataset.id = cardData.id;
+      cardEl.dataset.side = cardData.side;
+
+      if(cardData.side === 'en'){
+        const emojiEl = document.createElement('div');
+        emojiEl.className = 'emoji';
+        emojiEl.textContent = cardData.emoji;
+        cardEl.appendChild(emojiEl);
+      }
+
+      const wordEl = document.createElement('div');
+      wordEl.className = 'word';
+      wordEl.textContent = cardData.text;
+      cardEl.appendChild(wordEl);
+
+      cardEl.addEventListener('click', () => onCardClick(cardEl));
+      gridEl.appendChild(cardEl);
+    });
+  }
+
+  function onCardClick(cardEl){
+    if(locked) return;
+    if(cardEl.classList.contains('matched')) return;
+    if(cardEl === selectedCard) return;
+
+    if(!selectedCard){
+      selectedCard = cardEl;
+      cardEl.classList.add('selected');
+      return;
+    }
+
+    // second selection
+    const firstId = selectedCard.dataset.id;
+    const secondId = cardEl.dataset.id;
+    const firstSide = selectedCard.dataset.side;
+    const secondSide = cardEl.dataset.side;
+
+    cardEl.classList.add('selected');
+
+    if(firstId === secondId && firstSide !== secondSide){
+      // correct match
+      locked = true;
+      selectedCard.classList.remove('selected');
+      cardEl.classList.remove('selected');
+      selectedCard.classList.add('correct');
+      cardEl.classList.add('correct');
+      const first = selectedCard;
+      const second = cardEl;
+      setTimeout(() => {
+        first.classList.add('matched');
+        second.classList.add('matched');
+        matchedCount++;
+        selectedCard = null;
+        locked = false;
+        if(matchedCount === rounds[currentRound].length){
+          if(currentRound === rounds.length - 1){
+            // last round finished: let cards finish fading, then show final screen
+            setTimeout(() => {
+              currentRound++;
+              buildRound();
+            }, 500);
+          } else {
+            nextBtn.classList.add('show');
+            skipBtn.style.display = 'none';
+          }
+        }
+      }, 550);
+    } else {
+      // wrong match
+      locked = true;
+      const first = selectedCard;
+      const second = cardEl;
+      first.classList.add('wrong');
+      second.classList.add('wrong');
+      setTimeout(() => {
+        first.classList.remove('selected', 'wrong');
+        second.classList.remove('selected', 'wrong');
+        selectedCard = null;
+        locked = false;
+      }, 550);
+    }
+  }
+
+  nextBtn.addEventListener('click', () => {
+    currentRound++;
+    buildRound();
+  });
+
+  skipBtn.addEventListener('click', () => {
+    currentRound++;
+    buildRound();
+  });
+
+  buildRound();
+</script>
+</body>
+</html>
